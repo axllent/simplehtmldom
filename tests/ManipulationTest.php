@@ -20,6 +20,42 @@ class ManipulationTest extends TestCase
         $this->assertSame('<a>x</a>', (string) $dom);
     }
 
+    public function testSettingNullRemovesTheAttribute(): void
+    {
+        $dom = $this->dom('<a href="a" id="i">x</a>');
+        $a = $dom->find('a', 0);
+
+        $a->href = null;
+
+        $this->assertFalse($a->hasAttribute('href'));
+        $this->assertSame(['id' => 'i'], $a->getAllAttributes());
+        $this->assertSame('<a id="i">x</a>', (string) $dom);
+    }
+
+    public function testRemovingMissingAttributeIsHarmless(): void
+    {
+        $dom = $this->dom('<a href="a">x</a>');
+        $a = $dom->find('a', 0);
+
+        $a->removeAttribute('nope');
+        $a->nope = null;
+
+        $this->assertSame('<a href="a">x</a>', (string) $dom);
+    }
+
+    public function testAttributeCanBeReAddedAfterRemoval(): void
+    {
+        $dom = $this->dom('<a href="a" id="i">x</a>');
+        $a = $dom->find('a', 0);
+
+        $a->removeAttribute('href');
+        $a->href = 'b';
+
+        $this->assertTrue($a->hasAttribute('href'));
+        $this->assertSame('b', $a->href);
+        $this->assertStringContainsString('href="b"', (string) $dom);
+    }
+
     public function testIssetOnAttributes(): void
     {
         $a = $this->dom('<a href="a" disabled>x</a>')->find('a', 0);
@@ -43,6 +79,10 @@ class ManipulationTest extends TestCase
 
         $a->removeAttribute('title');
         $this->assertStringNotContainsString('title', (string) $a);
+        $this->assertFalse($a->hasAttribute('title'));
+        $this->assertFalse(isset($a->title));
+        $this->assertFalse($a->getAttribute('title'));
+        $this->assertSame(['href' => 'a', 'id' => 'i'], $a->getAllAttributes());
     }
 
     public function testInnertextOuterTextPlaintext(): void

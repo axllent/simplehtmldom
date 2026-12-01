@@ -905,6 +905,11 @@ class simple_html_dom_node
 
                 return $this->_[HDOM_INFO_INNER] = $value;
         }
+        // a null value removes the attribute (rather than keeping the key with a null value)
+        if ($value === null) {
+            $this->__unset($name);
+            return;
+        }
         if (!isset($this->attr[$name])) {
             $this->_[HDOM_INFO_SPACE][] = [' ', '', ''];
             $this->_[HDOM_INFO_QUOTE][] = HDOM_QUOTE_DOUBLE;
