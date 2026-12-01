@@ -180,14 +180,99 @@ class FileGetHtmlTest extends TestCase
         }
     }
 
+    public function testGzipResponseIsDecoded(): void
+    {
+        $context = stream_context_create(['http' => ['header' => "Accept-Encoding: gzip\r\n"]]);
+        $dom = file_get_html(self::$base . '/gzip', false, $context);
+
+        $this->assertNotFalse($dom);
+        $this->assertSame('hello', $dom->find('#v', 0)->plaintext);
+    }
+
+    public function testNonGzipHeaderDoesNotUseGzipWrapper(): void
+    {
+        $context = stream_context_create(['http' => ['header' => "Accept: text/html\r\n"]]);
+        $dom = file_get_html(self::$base . '/ok', false, $context);
+
+        $this->assertNotFalse($dom);
+        $this->assertSame('hello', $dom->find('#v', 0)->plaintext);
+    }
+
+    public function testHeaderGivenAsArray(): void
+    {
+        $context = stream_context_create(['http' => ['header' => ['Accept: text/html', 'Accept-Encoding: gzip']]]);
+        $dom = file_get_html(self::$base . '/gzip', false, $context);
+
+        $this->assertNotFalse($dom);
+        $this->assertSame('hello', $dom->find('#v', 0)->plaintext);
+    }
+
+    public function testMaxLenLimitsTheContentRead(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'shd');
+        file_put_contents($file, '<b>one</b><i>two</i>');
+
+        try {
+            $dom = file_get_html($file, false, null, 0, 10);
+            $this->assertCount(1, $dom->find('b'));
+            $this->assertCount(0, $dom->find('i'));
+
+            $dom = file_get_html($file);
+            $this->assertCount(1, $dom->find('i'));
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function testMaxLenWithOffset(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'shd');
+        file_put_contents($file, '<b>one</b><i>two</i><u>three</u>');
+
+        try {
+            $dom = file_get_html($file, false, null, 10, 10);
+            $this->assertCount(1, $dom->find('i'));
+            $this->assertCount(0, $dom->find('b'));
+            $this->assertCount(0, $dom->find('u'));
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function testLoadFileIgnoresPendingUnrelatedError(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'shd');
+        file_put_contents($file, '<p>file</p>');
+
+        try {
+            // Leave an unrelated error pending, as would be the case in a real application
+            set_error_handler(null);
+            @file_get_contents('/nonexistent/file');
+            restore_error_handler();
+            $this->assertNotNull(error_get_last());
+
+            $dom = new \SimpleHtmlDom\simple_html_dom($file);
+            $this->assertSame('file', $dom->find('p', 0)->plaintext);
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function testLoadFileMissingFileReturnsFalse(): void
+    {
+        $this->allowDiagnostic('/failed to open stream/i');
+
+        $dom = new \SimpleHtmlDom\simple_html_dom();
+
+        $this->assertFalse($dom->load_file('/nonexistent/file'));
+    }
+
     public function testLoadFileMethods(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'shd');
         file_put_contents($file, '<p>file</p>');
 
         try {
-            // load_file() discards the document if any earlier PHP error is pending
-            error_clear_last();
             $dom = new \SimpleHtmlDom\simple_html_dom($file);
             $this->assertSame('file', $dom->find('p', 0)->plaintext);
         } finally {

@@ -24,6 +24,14 @@ switch ($path) {
     case '/loop':
         header('Location: /loop', true, 302);
         break;
+    case '/gzip':
+        $body = '<html><body><b id="v">hello</b></body></html>';
+        if (isset($_SERVER['HTTP_ACCEPT_ENCODING']) && strpos($_SERVER['HTTP_ACCEPT_ENCODING'], 'gzip') !== false) {
+            header('Content-Encoding: gzip');
+            $body = gzencode($body);
+        }
+        echo $body;
+        break;
     case '/empty':
         break;
     case '/error':

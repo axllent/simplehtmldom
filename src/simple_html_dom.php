@@ -112,6 +112,13 @@ function file_get_html($url, $use_include_path = false, $context = null, $offset
 
     $redirects = 0;
 
+    // The length is only passed when a limit is set. PHP 7.x treats null as 0 (an empty result),
+    // and PHP 8 does not accept negative values.
+    $fetch_args = [$url, $use_include_path, $context, $offset];
+    if ($maxLen !== null && $maxLen >= 0) {
+        $fetch_args[] = $maxLen;
+    }
+
     // On PHP < 8.4 file_get_contents() sets $http_response_header in the local scope.
     // It is accessed via a variable name as naming it directly is deprecated in
     // PHP 8.5+ (raised at compile time). Reading it once up front forces the local
@@ -121,17 +128,7 @@ function file_get_html($url, $use_include_path = false, $context = null, $offset
 
     do {
         $repeat = false;
-        if ($context !== null) {
-            // Test if "Accept-Encoding: gzip" has been set in $context
-            $params = stream_context_get_params($context);
-            if (isset($params['options']['http']['header']) && preg_match('/gzip/', $params['options']['http']['header']) !== false) {
-                $contents = file_get_contents('compress.zlib://' . $url, $use_include_path, $context, $offset);
-            } else {
-                $contents = file_get_contents($url, $use_include_path, $context, $offset);
-            }
-        } else {
-            $contents = file_get_contents($url, $use_include_path, null, $offset);
-        }
+        $contents = file_get_contents(...$fetch_args);
 
         // PHP 8.4+ provides a function, while older versions set a local variable.
         if (function_exists('http_get_last_response_headers')) {
@@ -153,6 +150,7 @@ function file_get_html($url, $use_include_path = false, $context = null, $offset
                 }
                 // set the URL to that returned via the redirect header and repeat this loop
                 $url = resolve_redirect_url($url, $matches[1]);
+                $fetch_args[0] = $url;
                 $repeat = true;
             }
         }
@@ -161,6 +159,19 @@ function file_get_html($url, $use_include_path = false, $context = null, $offset
     // stop processing if the header isn't a good responce
     if (!empty($response_headers) && strpos($response_headers[0], '200') === false) {
         return false;
+    }
+
+    // decode gzip content (when requested via an "Accept-Encoding: gzip" header in the context)
+    if (is_string($contents)
+        && strncmp($contents, "\x1f\x8b", 2) === 0
+        && function_exists('gzdecode')
+        && !empty($response_headers)
+        && preg_grep('/^Content-Encoding:\s*(x-)?gzip/i', $response_headers)
+    ) {
+        $decoded = gzdecode($contents);
+        if ($decoded !== false) {
+            $contents = $decoded;
+        }
     }
 
     // stop processing if the contents are too big
@@ -1284,12 +1295,13 @@ class simple_html_dom
     public function load_file()
     {
         $args = func_get_args();
-        $this->load(call_user_func_array('file_get_contents', $args), true);
-        // Throw an error if we can't properly load the dom.
-        if (($error = error_get_last()) !== null) {
+        $contents = call_user_func_array('file_get_contents', $args);
+        // Return false if the file could not be read.
+        if ($contents === false) {
             $this->clear();
             return false;
         }
+        $this->load($contents, true);
     }
 
     // set callback function
