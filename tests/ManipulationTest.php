@@ -120,13 +120,54 @@ class ManipulationTest extends TestCase
         $this->assertSame('<div><p>b</p></div>', (string) $dom);
     }
 
-    public function testAppendChild(): void
+    public function testAppendChildWithCreatedElement(): void
+    {
+        $dom = $this->dom('<ul id="u"><li>a</li></ul>');
+        $ul = $dom->find('ul', 0);
+
+        $appended = $ul->appendChild($dom->createElement('li', 'b'));
+
+        $this->assertSame('li', $appended->tag);
+        $this->assertSame($ul, $appended->parent());
+        $this->assertCount(2, $ul->children());
+        $this->assertSame('<ul id="u"><li>a</li><li>b</li></ul>', (string) $dom);
+    }
+
+    public function testAppendChildWithNode(): void
     {
         $dom = $this->dom('<ul><li>a</li></ul>');
-        $new = $dom->createElement('li', 'b')->firstChild();
-        $dom->find('ul', 0)->appendChild($new);
+        $ul = $dom->find('ul', 0);
+        $li = $dom->createElement('li', 'b')->firstChild();
 
-        $this->assertSame($dom->find('ul', 0), $new->parent());
+        $this->assertSame($li, $ul->appendChild($li));
+        $this->assertSame('<ul><li>a</li><li>b</li></ul>', (string) $dom);
+    }
+
+    public function testAppendChildWithNestedElement(): void
+    {
+        $dom = $this->dom('<div></div>');
+        $dom->find('div', 0)->appendChild($dom->createElement('p', '<b>x</b>'));
+
+        $this->assertSame('<div><p><b>x</b></p></div>', (string) $dom);
+    }
+
+    public function testAppendChildRejectsInvalidValues(): void
+    {
+        $dom = $this->dom('<div></div>');
+        $div = $dom->find('div', 0);
+
+        $this->assertFalse($div->appendChild(false));
+        $this->assertFalse($div->appendChild(null));
+        $this->assertFalse($div->appendChild('<p>x</p>'));
+        $this->assertSame('<div></div>', (string) $dom);
+    }
+
+    public function testAppendTextNode(): void
+    {
+        $dom = $this->dom('<p>a</p>');
+        $dom->find('p', 0)->appendChild($dom->createTextNode('b'));
+
+        $this->assertSame('<p>ab</p>', (string) $dom);
     }
 
     public function testCreateTextNode(): void

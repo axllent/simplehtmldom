@@ -1182,6 +1182,13 @@ class simple_html_dom_node
     }
     public function appendChild($node)
     {
+        // createElement() returns a document, so append the element it contains
+        if ($node instanceof simple_html_dom) {
+            $node = $node->firstChild();
+        }
+        if (!($node instanceof simple_html_dom_node)) {
+            return false;
+        }
         $node->parent($this);
         return $node;
     }
