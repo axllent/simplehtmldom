@@ -65,18 +65,59 @@ define('HDOM_INFO_ENDSPACE', 7);
 define('DEFAULT_TARGET_CHARSET', 'UTF-8');
 define('DEFAULT_BR_TEXT', "\r\n");
 define('DEFAULT_SPAN_TEXT', ' ');
+define('MAX_REDIRECTS', 10);
 if (!defined('MAX_FILE_SIZE')) {
     define('MAX_FILE_SIZE', 600000);
 }
 
 // helper functions
 // -----------------------------------------------------------------------------
+// resolve a (possibly relative) Location header value against the URL that returned it
+function resolve_redirect_url($base, $location)
+{
+    $location = trim($location);
+    if ($location === '') {
+        return $base;
+    }
+    // already absolute (http://, https://, etc)
+    if (preg_match('#^[a-z][a-z0-9+.\-]*:#i', $location)) {
+        return $location;
+    }
+    $parts = parse_url($base);
+    if (!$parts || empty($parts['scheme']) || empty($parts['host'])) {
+        return $location;
+    }
+    // protocol relative
+    if (strpos($location, '//') === 0) {
+        return $parts['scheme'] . ':' . $location;
+    }
+    $origin = $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    $path = isset($parts['path']) ? $parts['path'] : '/';
+    if ($location[0] === '/') {
+        return $origin . $location;
+    }
+    if ($location[0] === '?') {
+        return $origin . $path . $location;
+    }
+    // relative to the directory of the current path
+    return $origin . substr($path, 0, strrpos($path, '/') + 1) . $location;
+}
+
 // get html dom from file
 // $maxlen is defined in the code as PHP_STREAM_COPY_ALL which is defined as -1.
 function file_get_html($url, $use_include_path = false, $context = null, $offset = 0, $maxLen = -1, $lowercase = true, $forceTagsClosed = true, $target_charset = DEFAULT_TARGET_CHARSET, $stripRN = true, $defaultBRText = DEFAULT_BR_TEXT, $defaultSpanText = DEFAULT_SPAN_TEXT)
 {
     // We DO force the tags to be terminated.
     $dom = new simple_html_dom(null, $lowercase, $forceTagsClosed, $target_charset, $stripRN, $defaultBRText, $defaultSpanText);
+
+    $redirects = 0;
+
+    // On PHP < 8.4 file_get_contents() sets $http_response_header in the local scope.
+    // It is accessed via a variable name as naming it directly is deprecated in
+    // PHP 8.5+ (raised at compile time). Reading it once up front forces the local
+    // symbol table to exist, otherwise PHP 8.0 - 8.3 do not set it on the first request.
+    $headers_var = 'http_response_header';
+    isset($$headers_var);
 
     do {
         $repeat = false;
@@ -93,12 +134,10 @@ function file_get_html($url, $use_include_path = false, $context = null, $offset
         }
 
         // PHP 8.4+ provides a function, while older versions set a local variable.
-        // The variable is read via get_defined_vars() as naming it directly is
-        // deprecated in PHP 8.5+ (raised at compile time).
         if (function_exists('http_get_last_response_headers')) {
             $response_headers = http_get_last_response_headers();
         } else {
-            $response_headers = get_defined_vars()['http_response_header'] ?? null;
+            $response_headers = isset($$headers_var) ? $$headers_var : null;
         }
 
         // test if the URL doesn't return a 200 status
@@ -108,8 +147,12 @@ function file_get_html($url, $use_include_path = false, $context = null, $offset
             $location_headers = preg_grep($pattern, $response_headers);
 
             if (!empty($location_headers) && preg_match($pattern, array_values($location_headers)[0], $matches)) {
+                // give up on redirect loops
+                if (++$redirects > MAX_REDIRECTS) {
+                    return false;
+                }
                 // set the URL to that returned via the redirect header and repeat this loop
-                $url = $matches[1];
+                $url = resolve_redirect_url($url, $matches[1]);
                 $repeat = true;
             }
         }

@@ -72,11 +72,77 @@ class FileGetHtmlTest extends TestCase
         $this->assertSame('hello', $dom->find('#v', 0)->plaintext);
     }
 
+    /**
+     * PHP follows redirects itself by default. Disable that so the library's
+     * own redirect handling is what is being tested.
+     */
+    private function noFollowContext()
+    {
+        return stream_context_create(['http' => ['follow_location' => 0]]);
+    }
+
+    public function testRelativeRedirectIsFollowed(): void
+    {
+        foreach ([null, $this->noFollowContext()] as $context) {
+            $dom = file_get_html(self::$base . '/redirect-relative', false, $context);
+
+            $this->assertNotFalse($dom);
+            $this->assertSame('hello', $dom->find('#v', 0)->plaintext);
+        }
+    }
+
+    public function testRelativeRedirectToSiblingPathIsFollowed(): void
+    {
+        $dom = file_get_html(self::$base . '/dir/redirect', false, $this->noFollowContext());
+
+        $this->assertNotFalse($dom);
+        $this->assertSame('hello', $dom->find('#v', 0)->plaintext);
+    }
+
+    public function testRedirectLoopReturnsFalse(): void
+    {
+        $this->assertFalse(file_get_html(self::$base . '/loop', false, $this->noFollowContext()));
+    }
+
+    public function testRedirectLoopWithDefaultContextReturnsFalse(): void
+    {
+        // PHP gives up following the loop itself, with a warning
+        $this->allowDiagnostic('/redirect|HTTP request failed/i');
+
+        $this->assertFalse(file_get_html(self::$base . '/loop'));
+    }
+
+    public function testResolveRedirectUrl(): void
+    {
+        $base = 'http://example.com:8080/a/b/page?x=1';
+        $cases = [
+            'http://other.com/z' => 'http://other.com/z',
+            '//other.com/z' => 'http://other.com/z',
+            '/z' => 'http://example.com:8080/z',
+            'z' => 'http://example.com:8080/a/b/z',
+            '?y=2' => 'http://example.com:8080/a/b/page?y=2',
+            '' => $base,
+        ];
+
+        foreach ($cases as $location => $expected) {
+            $this->assertSame($expected, \SimpleHtmlDom\resolve_redirect_url($base, (string) $location), 'Location: ' . $location);
+        }
+    }
+
     public function testNotFoundReturnsFalse(): void
     {
         $this->allowDiagnostic('/HTTP request failed/i');
 
         $this->assertFalse(file_get_html(self::$base . '/missing'));
+    }
+
+    public function testErrorStatusWithBodyReturnsFalse(): void
+    {
+        // With ignore_errors the body of a 404 is returned by PHP, so the
+        // HTTP status in the response headers is the only thing that rejects it
+        $context = stream_context_create(['http' => ['ignore_errors' => true]]);
+
+        $this->assertFalse(file_get_html(self::$base . '/missing', false, $context));
     }
 
     public function testServerErrorReturnsFalse(): void

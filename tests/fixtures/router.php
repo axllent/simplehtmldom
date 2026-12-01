@@ -12,6 +12,18 @@ switch ($path) {
     case '/redirect':
         header('Location: http://' . $_SERVER['HTTP_HOST'] . '/ok', true, 302);
         break;
+    case '/redirect-relative':
+        header('Location: /ok', true, 302);
+        break;
+    case '/dir/redirect':
+        header('Location: target', true, 302);
+        break;
+    case '/dir/target':
+        echo '<b id="v">hello</b>';
+        break;
+    case '/loop':
+        header('Location: /loop', true, 302);
+        break;
     case '/empty':
         break;
     case '/error':
