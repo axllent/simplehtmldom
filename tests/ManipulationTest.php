@@ -120,6 +120,79 @@ class ManipulationTest extends TestCase
         $this->assertSame('<div><p>b</p></div>', (string) $dom);
     }
 
+    public function testSetPlaintext(): void
+    {
+        $dom = $this->dom('<div><p>old</p></div>');
+        $p = $dom->find('p', 0);
+        $p->plaintext = 'new';
+
+        $this->assertSame('<div><p>new</p></div>', (string) $dom);
+        $this->assertSame('new', $p->plaintext);
+    }
+
+    public function testSetPlaintextDoesNotCreateAnAttribute(): void
+    {
+        $dom = $this->dom('<p class="a">old</p>');
+        $p = $dom->find('p', 0);
+        $p->plaintext = 'new';
+
+        $this->assertSame(['class' => 'a'], $p->getAllAttributes());
+        $this->assertSame('<p class="a">new</p>', (string) $dom);
+    }
+
+    public function testSetPlaintextReplacesChildElements(): void
+    {
+        $dom = $this->dom('<p>a <b>b</b> c</p>');
+        $dom->find('p', 0)->plaintext = 'x';
+
+        $this->assertSame('<p>x</p>', (string) $dom);
+        $this->assertCount(0, $this->dom((string) $dom)->find('b'));
+    }
+
+    public function testSetPlaintextEscapesMarkup(): void
+    {
+        $dom = $this->dom('<p>old</p>');
+        $dom->find('p', 0)->plaintext = '<b>x</b> & y';
+
+        $this->assertSame('<p>&lt;b&gt;x&lt;/b&gt; &amp; y</p>', (string) $dom);
+        // the result is text, not markup, when parsed again
+        $this->assertCount(0, $this->dom((string) $dom)->find('b'));
+    }
+
+    public function testSetPlaintextToEmptyOrNull(): void
+    {
+        $dom = $this->dom('<div><p>a</p><p>b</p></div>');
+        $dom->find('p', 0)->plaintext = '';
+        $dom->find('p', 1)->plaintext = null;
+
+        $this->assertSame('<div><p></p><p></p></div>', (string) $dom);
+    }
+
+    public function testSetPlaintextKeepsUtf8(): void
+    {
+        $dom = $this->dom('<p>old</p>');
+        $dom->find('p', 0)->plaintext = 'Zürich – 日本語';
+
+        $this->assertSame('<p>Zürich – 日本語</p>', (string) $dom);
+    }
+
+    public function testSetPlaintextWithInvalidUtf8DoesNotDropTheText(): void
+    {
+        $dom = $this->dom('<p>old</p>');
+        $dom->find('p', 0)->plaintext = "caf\xe9";
+
+        $this->assertStringStartsWith('<p>caf', (string) $dom);
+        $this->assertNotSame('<p></p>', (string) $dom);
+    }
+
+    public function testSetPlaintextOnTextNode(): void
+    {
+        $dom = $this->dom('<p>old</p>');
+        $dom->find('text', 0)->plaintext = 'new <i>';
+
+        $this->assertSame('<p>new &lt;i&gt;</p>', (string) $dom);
+    }
+
     public function testAppendChildWithCreatedElement(): void
     {
         $dom = $this->dom('<ul id="u"><li>a</li></ul>');

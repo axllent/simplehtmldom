@@ -904,6 +904,15 @@ class simple_html_dom_node
                 }
 
                 return $this->_[HDOM_INFO_INNER] = $value;
+            case 'plaintext':
+                // replace the content with the (escaped) text, so it can not be parsed as markup
+                $charset = ($this->dom && $this->dom->_target_charset) ? $this->dom->_target_charset : DEFAULT_TARGET_CHARSET;
+                $value = htmlspecialchars((string) $value, ENT_NOQUOTES | ENT_SUBSTITUTE, $charset);
+                if (isset($this->_[HDOM_INFO_TEXT])) {
+                    return $this->_[HDOM_INFO_TEXT] = $value;
+                }
+
+                return $this->_[HDOM_INFO_INNER] = $value;
         }
         // a null value removes the attribute (rather than keeping the key with a null value)
         if ($value === null) {
