@@ -25,4 +25,4 @@ $dom = SimpleHtmlDom\:file_get_html($url);
 $dom = SimpleHtmlDom\str_get_html($html);
 ```
 
-For official documentation and examples refer to the [official documentation](https://simplehtmldom.sourceforge.io/manual.htm).
+For official documentation and examples refer to the [official documentation](https://simplehtmldom.sourceforge.io/).
