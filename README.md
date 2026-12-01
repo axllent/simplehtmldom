@@ -2,8 +2,6 @@
 
 This is a fork of the original [Simple HTML DOM Parser](https://sourceforge.net/projects/simplehtmldom/) with namespace & bug fixes.
 
-The only noticeable difference to the original package is the composer installation method and namespace reference.
-
 ## Changes
 
 Please refer to the `CHANGELOG.md` for a list of changes.
