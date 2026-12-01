@@ -92,11 +92,20 @@ function file_get_html($url, $use_include_path = false, $context = null, $offset
             $contents = file_get_contents($url, $use_include_path, null, $offset);
         }
 
+        // PHP 8.4+ provides a function, while older versions set a local variable.
+        // The variable is read via get_defined_vars() as naming it directly is
+        // deprecated in PHP 8.5+ (raised at compile time).
+        if (function_exists('http_get_last_response_headers')) {
+            $response_headers = http_get_last_response_headers();
+        } else {
+            $response_headers = get_defined_vars()['http_response_header'] ?? null;
+        }
+
         // test if the URL doesn't return a 200 status
-        if (isset($http_response_header) && strpos($http_response_header[0], '200') === false) {
+        if (!empty($response_headers) && strpos($response_headers[0], '200') === false) {
             // has a 301 redirect header been sent?
             $pattern = "/^Location:\s*(.*)$/i";
-            $location_headers = preg_grep($pattern, $http_response_header);
+            $location_headers = preg_grep($pattern, $response_headers);
 
             if (!empty($location_headers) && preg_match($pattern, array_values($location_headers)[0], $matches)) {
                 // set the URL to that returned via the redirect header and repeat this loop
@@ -107,7 +116,7 @@ function file_get_html($url, $use_include_path = false, $context = null, $offset
     } while ($repeat);
 
     // stop processing if the header isn't a good responce
-    if (isset($http_response_header) && strpos($http_response_header[0], '200') === false) {
+    if (!empty($response_headers) && strpos($response_headers[0], '200') === false) {
         return false;
     }
 
