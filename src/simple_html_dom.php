@@ -73,7 +73,7 @@ if (!defined('MAX_FILE_SIZE')) {
 // -----------------------------------------------------------------------------
 // get html dom from file
 // $maxlen is defined in the code as PHP_STREAM_COPY_ALL which is defined as -1.
-function file_get_html($url, $use_include_path = false, $context = null, $offset = -1, $maxLen = -1, $lowercase = true, $forceTagsClosed = true, $target_charset = DEFAULT_TARGET_CHARSET, $stripRN = true, $defaultBRText = DEFAULT_BR_TEXT, $defaultSpanText = DEFAULT_SPAN_TEXT)
+function file_get_html($url, $use_include_path = false, $context = null, $offset = 0, $maxLen = -1, $lowercase = true, $forceTagsClosed = true, $target_charset = DEFAULT_TARGET_CHARSET, $stripRN = true, $defaultBRText = DEFAULT_BR_TEXT, $defaultSpanText = DEFAULT_SPAN_TEXT)
 {
     // We DO force the tags to be terminated.
     $dom = new simple_html_dom(null, $lowercase, $forceTagsClosed, $target_charset, $stripRN, $defaultBRText, $defaultSpanText);
@@ -232,7 +232,7 @@ class simple_html_dom_node
                 if (is_array($v)) {
                     $string .= "[$k]=>(";
                     foreach ($v as $k2 => $v2) {
-                        $string .= "[$k2]=>\"" . $v2 . '", ';
+                        $string .= "[$k2]=>\"" . (is_array($v2) ? implode(',', $v2) : $v2) . '", ';
                     }
                     $string .= ')';
                 } else {
@@ -763,7 +763,7 @@ class simple_html_dom_node
         // farther study is required to determine of this should be documented or removed.
         //        $pattern = "/([\w-:\*]*)(?:\#([\w-]+)|\.([\w-]+))?(?:\[@?(!?[\w-]+)(?:([!*^$]?=)[\"']?(.*?)[\"']?)?\])?([\/, ]+)/is";
         $pattern = "/([\w\-:\*]*)(?:\#([\w\-]+)|\.([\w\-]+))?(?:\[@?(!?[\w\-:]+)(?:([!*^$]?=)[\"']?(.*?)[\"']?)?\])?([\/, ]+)/is";
-        preg_match_all($pattern, trim($selector_string) . ' ', $matches, PREG_SET_ORDER);
+        preg_match_all($pattern, trim((string) $selector_string) . ' ', $matches, PREG_SET_ORDER);
         if (is_object($debugObject)) {
             $debugObject->debugLog(2, 'Matches Array: ', $matches);
         }
